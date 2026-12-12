@@ -17,7 +17,7 @@ concurrency:
 env:
   REGISTRY: ghcr.io
   # OCI repository names must be lowercase; GitHub preserves owner casing.
-  IMAGE_NAME: nightfall93/runpod-comfyui-minimax-h3
+  IMAGE_NAME: herzoggonzalez13-svg/runpod-comfyui-minimax-h3
 
 jobs:
   build-and-push:
