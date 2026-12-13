@@ -197,8 +197,6 @@ PY_CUDA
 }
 
 ensure_comfyui() {
-  # The RunPod base normally copies ComfyUI on first boot. Creating the target
-  # first breaks that path, so copy the image-baked source only when main.py is absent.
   if [ ! -f "$COMFY/main.py" ]; then
     echo "ComfyUI not found in /workspace yet. Copying the pinned H3 build..."
     test -f "$COMFY_BAKED/main.py"
@@ -419,7 +417,6 @@ if len(files) != expected_count:
     raise SystemExit(f"expected {expected_count} MiniMax H3 workflows, found {len(files)}")
 
 required_models = {
-    "minimax_h3_fl2va_pruned_int8_convrot.safetensors",
     "minimax_h3_ref2va_pruned_int8_convrot.safetensors",
     "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
     "minimax_h3_audio_vae_fp32.safetensors",
@@ -473,16 +470,14 @@ PY_WORKFLOWS
 init_model_manifest() {
   local base="https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/$MODEL_REVISION"
   SEED_HUNTER_DOWNLOADS=()
-  DOWNLOAD_KINDS=("MODEL" "MODEL" "TE" "VAE" "VAE")
+  DOWNLOAD_KINDS=("MODEL" "TE" "VAE" "VAE")
   DOWNLOAD_URLS=(
-    "$base/diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors"
     "$base/diffusion_models/minimax_h3_ref2va_pruned_int8_convrot.safetensors"
     "$base/text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors"
     "$base/vae/minimax_h3_audio_vae_fp32.safetensors"
     "$base/vae/minimax_h3_video_vae_fp16.safetensors"
   )
   DOWNLOAD_OUTPUTS=(
-    "$COMFY/models/diffusion_models/h3/minimax_h3_fl2va_pruned_int8_convrot.safetensors"
     "$COMFY/models/diffusion_models/h3/minimax_h3_ref2va_pruned_int8_convrot.safetensors"
     "$COMFY/models/text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors"
     "$COMFY/models/vae/minimax_h3_audio_vae_fp32.safetensors"
@@ -490,68 +485,24 @@ init_model_manifest() {
   )
   DOWNLOAD_SIZES=(
     "20970379616"
-    "20970379616"
     "15687142551"
     "605254808"
     "5207808496"
   )
   DOWNLOAD_SHA256=(
-    "e889202c41dafb67b10d67b97f0d8541508036a6090af23425a5c2615d03c47a"
     "9255f52b6677845ad238f20dfaafa94727053694127ab7f255c048f0f9365779"
     "35a88d51044231fe332301d7a62aa81e3f2cba62febeb446e2c1e3e0ef76f2c6"
     "8e505d95dd1561d47abd43d4238fd40d9bb1ae9e147ed0a4cba778d76ae4db48"
     "7c1f131492e7eddacaac9069a61b81bdd39de5cc96561e677c5eab1cdce5e522"
   )
-
-  if seed_hunter_enabled; then
-    SEED_HUNTER_DOWNLOADS=(5 6 7)
-    DOWNLOAD_KINDS+=("VAE" "UPSCALE" "VAE-APPROX")
-    DOWNLOAD_URLS+=(
-      "https://huggingface.co/Kijai/MiniMax-H3-experimental/resolve/f4cac997f880e93cf6940af61ee8d58ef31ff7f3/minimax_h3_video_vae_int8_convrot.safetensors"
-      "https://huggingface.co/LBH-123-AI/Minimax_h3_latent_Upscaler/resolve/13ccf95d85d120bdbc92c05b1247a6e147bf54bf/minimax_h3_latent_upscaler_3d_bf16.safetensors"
-      "https://huggingface.co/Kijai/MiniMax-H3-TAE/resolve/a213ac8bf2f148b4f32372279a7f207846978900/vae_approx/taeh3.safetensors"
-    )
-    DOWNLOAD_OUTPUTS+=(
-      "$COMFY/models/vae/minimax_h3_video_vae_int8_convrot.safetensors"
-      "$COMFY/models/latent_upscale_models/minimax_h3_latent_upscaler_3d_bf16.safetensors"
-      "$COMFY/models/vae_approx/taeh3.safetensors"
-    )
-    DOWNLOAD_SIZES+=("3171670912" "690592992" "9791388")
-    DOWNLOAD_SHA256+=(
-      "9bb2d96f218c76babd85e0611b85ca8fb330a90546c01a0005e8a58a59593410"
-      "4f57821f5837f32f7142b67d815606dbd7550f194e5c769f7d6c3f83b146a5e6"
-      "f0f60fa072089997f817402098c2fd90777cb2660dd79cf5df42fc1e3e08e527"
-    )
-  fi
 }
 
 select_model_priority() {
-  local configured="${MINIMAX_H3_FIRST_MODEL:-ref2va}"
-  configured="${configured,,}"
-
-  case "$configured" in
-    ref2va)
-      FIRST_MODEL_INDEX=1
-      FIRST_MODEL_NAME="REF2VA"
-      DEFERRED_MODEL_INDEX=0
-      DEFERRED_MODEL_NAME="FL2VA"
-      ;;
-    fl2va)
-      FIRST_MODEL_INDEX=0
-      FIRST_MODEL_NAME="FL2VA"
-      DEFERRED_MODEL_INDEX=1
-      DEFERRED_MODEL_NAME="REF2VA"
-      ;;
-    *)
-      echo "WARNING: MINIMAX_H3_FIRST_MODEL must be 'ref2va' or 'fl2va'; using ref2va."
-      FIRST_MODEL_INDEX=1
-      FIRST_MODEL_NAME="REF2VA"
-      DEFERRED_MODEL_INDEX=0
-      DEFERRED_MODEL_NAME="FL2VA"
-      ;;
-  esac
-
-  echo "Startup priority: $FIRST_MODEL_NAME is required before ComfyUI starts; $DEFERRED_MODEL_NAME will download in the background."
+  FIRST_MODEL_INDEX=0
+  FIRST_MODEL_NAME="REF2VA"
+  DEFERRED_MODEL_INDEX=""
+  DEFERRED_MODEL_NAME=""
+  echo "Startup priority: only REF2VA is configured; no background diffusion model downloads."
 }
 
 prepare_local_models() {
@@ -772,255 +723,4 @@ download_file() {
 
   rm -f "$curl_log"
   if ! validate_model_file "$part" "$expected_size" "$expected_sha256"; then
-    echo "ERROR: Downloaded file failed exact-size or safetensors validation: $name" >&2
-    return 1
-  fi
-  mv "$part" "$out"
-
-  now=$(date +%s)
-  elapsed=$((now - started))
-  bytes=$(file_size "$out")
-  transferred=$((bytes - initial_bytes))
-  [ "$elapsed" -lt 1 ] && elapsed=1
-  [ "$transferred" -lt 0 ] && transferred=0
-  average_speed=$((transferred / elapsed))
-  printf 'Downloaded  %-5s  %s | %s | average %s/s\n' \
-    "$kind" "$name" "$(numfmt --to=iec-i --suffix=B "$bytes")" \
-    "$(numfmt --to=iec-i --suffix=B "$average_speed")"
-  notify_ntfy \
-    "RunPod download complete" "default" "white_check_mark" \
-    "$kind $name finished downloading and passed validation."
-}
-
-download_group() {
-  local label="$1"
-  shift
-  local -a indices=("$@")
-  local index next=0 active=0 failures=0 pid
-  local started finished elapsed initial_bytes=0 final_bytes=0 transferred average_speed
-  local path part_size name
-
-  [ "${#indices[@]}" -gt 0 ] || return 0
-  echo "Starting $label downloads with up to $DOWNLOAD_JOBS concurrent transfers."
-  started=$(date +%s)
-
-  for index in "${indices[@]}"; do
-    path="${DOWNLOAD_OUTPUTS[$index]}"
-    if validate_model_file "$path" "${DOWNLOAD_SIZES[$index]}" "${DOWNLOAD_SHA256[$index]}"; then
-      initial_bytes=$((initial_bytes + $(file_size "$path")))
-    else
-      part_size=$(file_size "${path}.part")
-      initial_bytes=$((initial_bytes + part_size))
-    fi
-  done
-
-  while [ "$next" -lt "${#indices[@]}" ] || [ "$active" -gt 0 ]; do
-    while [ "$next" -lt "${#indices[@]}" ] && [ "$active" -lt "$DOWNLOAD_JOBS" ]; do
-      index="${indices[$next]}"
-      name="$(basename "${DOWNLOAD_OUTPUTS[$index]}")"
-      (
-        download_file "${DOWNLOAD_KINDS[$index]}" "${DOWNLOAD_URLS[$index]}" \
-          "${DOWNLOAD_OUTPUTS[$index]}" "${DOWNLOAD_SIZES[$index]}" \
-          "${DOWNLOAD_SHA256[$index]}"
-      ) 2>&1 | sed -u "s/^/[$label][$name] /" &
-      pid=$!
-      echo "[$label] Started $name (worker PID $pid)."
-      next=$((next + 1))
-      active=$((active + 1))
-    done
-
-    if [ "$active" -gt 0 ]; then
-      if wait -n; then
-        :
-      else
-        failures=$((failures + 1))
-      fi
-      active=$((active - 1))
-    fi
-  done
-
-  finished=$(date +%s)
-  elapsed=$((finished - started))
-  [ "$elapsed" -lt 1 ] && elapsed=1
-  for index in "${indices[@]}"; do
-    final_bytes=$((final_bytes + $(file_size "${DOWNLOAD_OUTPUTS[$index]}")))
-  done
-  transferred=$((final_bytes - initial_bytes))
-  [ "$transferred" -lt 0 ] && transferred=0
-  average_speed=$((transferred / elapsed))
-
-  if [ "$failures" -gt 0 ]; then
-    echo "ERROR: $label finished with $failures failed download worker(s)."
-    return 1
-  fi
-  echo "Completed $label downloads in $(format_eta "$elapsed") at aggregate average $(numfmt --to=iec-i --suffix=B "$average_speed")/s."
-}
-
-validate_model_group() {
-  local label="$1"
-  shift
-  local index actual_sha256 out
-  for index in "$@"; do
-    out="${DOWNLOAD_OUTPUTS[$index]}"
-    if ! validate_model_file "$out" \
-      "${DOWNLOAD_SIZES[$index]}" "${DOWNLOAD_SHA256[$index]}"; then
-      echo "FATAL: Final validation failed for $out" >&2
-      return 1
-    fi
-    if [ "${MINIMAX_H3_VERIFY_SHA256:-0}" = "1" ]; then
-      echo "Hashing $(basename "$out")..."
-      actual_sha256="$(sha256_file "$out")"
-      if [ "$actual_sha256" != "${DOWNLOAD_SHA256[$index]}" ]; then
-        echo "FATAL: SHA256 validation failed for $out" >&2
-        quarantine_invalid_file "$out" "model with a SHA256 mismatch"
-        return 1
-      fi
-    fi
-  done
-  echo "Validated $label."
-}
-
-validate_all_models() {
-  local -a all_downloads=("${!DOWNLOAD_OUTPUTS[@]}")
-  validate_model_group "both H3 diffusion models and all enabled shared assets" \
-    "${all_downloads[@]}"
-}
-
-patch_start_credentials() {
-  echo "Patching original /start.sh for custom FileBrowser credentials..."
-  python3 - <<'PY_PATCH_START'
-from pathlib import Path
-
-p = Path('/start.sh')
-s = p.read_text()
-old = 'filebrowser users add admin adminadmin12 --perm.admin'
-new = 'filebrowser users add "${FILEBROWSER_USERNAME:-admin}" "${FILEBROWSER_PASSWORD:-adminadmin12}" --perm.admin'
-if old in s:
-    s = s.replace(old, new)
-    print('Patched FileBrowser credentials line in /start.sh.')
-elif new in s:
-    print('/start.sh already has custom FileBrowser credential support.')
-else:
-    print('WARNING: Could not find FileBrowser credentials line in /start.sh; leaving it unchanged.')
-p.write_text(s)
-PY_PATCH_START
-}
-
-start_ready_notification() {
-  local readiness_detail="$1"
-  [ -n "${NTFY_TOPIC:-}" ] || return 0
-  echo "Watching for ComfyUI readiness before sending ntfy notification..."
-  (
-    trap - EXIT
-    trap '' HUP
-    for _ in $(seq 1 180); do
-      if "$CURL_BIN" -fsS --max-time 2 http://127.0.0.1:8188/ >/dev/null 2>&1; then
-        notify_ntfy \
-          "MiniMax H3 ComfyUI is ready" "high" "tada" \
-          "$readiness_detail"
-        exit 0
-      fi
-      sleep 5
-    done
-    echo "WARNING: ComfyUI did not become ready within 15 minutes; no ready notification sent."
-  ) &
-}
-
-start_deferred_model_download() {
-  local deferred_name="$1"
-  shift
-  local -a indices=("$@")
-  local filename="$(basename "${DOWNLOAD_OUTPUTS[${indices[0]}]}")"
-  local background_label="$deferred_name"
-  if [ "${#SEED_HUNTER_DOWNLOADS[@]}" -gt 0 ]; then
-    background_label="$deferred_name plus Seed Hunter support assets"
-  fi
-
-  write_status "background-downloading" \
-    "ComfyUI is starting with $FIRST_MODEL_NAME ready; downloading $background_label in the background."
-  (
-    # The foreground setup EXIT trap must not mark a later background failure as
-    # a failed cold start. Ignore HUP so replacing the wrapper with /start.sh does
-    # not interrupt the resumable transfer.
-    trap - EXIT
-    trap '' HUP
-    if download_group "MINIMAX-H3-BACKGROUND" "${indices[@]}" \
-      && validate_model_group "$background_label" "${indices[@]}"; then
-      write_status "ready" \
-        "Both MiniMax H3 diffusion models and all enabled support assets passed validation."
-      notify_ntfy \
-        "MiniMax H3 background model ready" "high" "white_check_mark" \
-        "$background_label finished downloading and is ready in ComfyUI. Refresh the browser model list if it is already open."
-      echo "=== Background $background_label download is ready; first file: $filename ==="
-    else
-      write_status "background-failed" \
-        "$background_label download failed; partial files were preserved for the next restart."
-      notify_ntfy \
-        "MiniMax H3 background download failed" "urgent" "warning" \
-        "$background_label failed to download. The ready $FIRST_MODEL_NAME workflows remain usable and partial downloads will resume on restart."
-      echo "ERROR: Background $background_label download failed; partial data was preserved." >&2
-      exit 1
-    fi
-  ) &
-  echo "Background $deferred_name downloader started as PID $!."
-}
-
-main() {
-  local -a foreground_downloads
-  local -a background_downloads
-  local setup_complete=0
-  local readiness_detail
-
-  echo "=== MiniMax H3 cold-start setup starting ==="
-  write_status "preflight" "Validating CUDA, ComfyUI, bundle, remote assets, and disk space."
-  trap 'rc=$?; if [ "$setup_complete" -ne 1 ]; then write_status "failed" "Setup exited with code $rc; completed and partial files were preserved."; fi; exit "$rc"' EXIT
-
-  preflight_cuda
-  ensure_comfyui
-  ensure_pixaroma_h3
-  ensure_seed_hunter_nodes
-  python -m py_compile \
-    "$COMFY/comfy_extras/nodes_minimax_h3.py" \
-    "$COMFY/comfy/text_encoders/minimax.py" \
-    "$COMFY/custom_nodes/ComfyUI-Pixaroma/nodes/node_h3_audio_sync.py"
-
-  resolve_script_base_url
-  install_bundle
-  validate_installed_workflows
-
-  init_model_manifest
-  select_model_priority
-  foreground_downloads=("$FIRST_MODEL_INDEX" 2 3 4)
-  background_downloads=("$DEFERRED_MODEL_INDEX" "${SEED_HUNTER_DOWNLOADS[@]}")
-  prepare_local_models
-  preflight_remote_models
-  preflight_disk_space
-
-  write_status "foreground-downloading" \
-    "Downloading $FIRST_MODEL_NAME and all three shared assets before ComfyUI starts."
-  download_group "MINIMAX-H3-FOREGROUND" "${foreground_downloads[@]}"
-  validate_model_group "$FIRST_MODEL_NAME and all three shared model assets" \
-    "${foreground_downloads[@]}"
-
-  patch_start_credentials
-  readiness_detail="ComfyUI started with $FIRST_MODEL_NAME ready. $DEFERRED_MODEL_NAME is downloading in the background; refresh the model list after its completion notification."
-  if [ "${#SEED_HUNTER_DOWNLOADS[@]}" -gt 0 ]; then
-    readiness_detail="ComfyUI started with $FIRST_MODEL_NAME ready. $DEFERRED_MODEL_NAME and the Ada/Blackwell Seed Hunter support models are downloading in the background."
-  fi
-  start_ready_notification "$readiness_detail"
-  write_status "foreground-ready" \
-    "$FIRST_MODEL_NAME and all shared assets are ready; ComfyUI is starting and $DEFERRED_MODEL_NAME will download in the background."
-  setup_complete=1
-  trap - EXIT
-
-  notify_ntfy \
-    "MiniMax H3 foreground models ready" "high" "white_check_mark" \
-    "$FIRST_MODEL_NAME, the Qwen text encoder, and audio/video VAEs are ready. ComfyUI is starting while $DEFERRED_MODEL_NAME downloads in the background."
-  start_deferred_model_download "$DEFERRED_MODEL_NAME" "${background_downloads[@]}"
-  echo "=== MiniMax H3 $FIRST_MODEL_NAME workflows are ready ==="
-  echo "Returning to wrapper. SageAttention bootstrap will run next."
-}
-
-if [ "${MINIMAX_H3_SETUP_LIB_ONLY:-0}" != "1" ]; then
-  main "$@"
-fi
+    echo "ERROR
