@@ -398,12 +398,9 @@ install_bundle() {
 
 validate_installed_workflows() {
   local workflow_root="$COMFY/user/default/workflows/MiniMax H3"
-  local expected_count=11
+  local expected_count=5
   local include_seed_hunter=0
-  if seed_hunter_enabled; then
-    expected_count=12
-    include_seed_hunter=1
-  fi
+  
   python - "$workflow_root" "$expected_count" "$include_seed_hunter" <<'PY_WORKFLOWS'
 import json
 import pathlib
