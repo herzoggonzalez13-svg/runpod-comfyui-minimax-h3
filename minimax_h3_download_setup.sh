@@ -16,10 +16,33 @@ CURL_BIN="${CURL_BIN:-curl}"
 BOOTSTRAP_PYTHON="${MINIMAX_H3_PYTHON_BIN:-python3}"
 SEED_HUNTER_DOWNLOADS=()
 
+# Token de Civitai para los LoRAs
+CIVITAI_TOKEN="${CIVITAI_TOKEN:-}"
+
+# Lista de LoRAs (URL|Nombre_Archivo)
+MIS_LORAS=(
+  "https://huggingface.co/Pika-Labs/Pika-H3-Flex-Turbo-LoRA/resolve/main/pika_h3_flex_turbo_8step_hd_ref2va.safetensors|pika_h3_flex_turbo_8step_hd_ref2va.safetensors"
+  "https://huggingface.co/Pika-Labs/Pika-H3-Flex-Turbo-LoRA/resolve/main/pika_h3_flex_turbo_4step_ref2va.safetensors|pika_h3_flex_turbo_4step_ref2va.safetensors"
+  "https://huggingface.co/Stankyspence1/MiniMax-H3-Realism-People-LoRA/resolve/main/h3-realism-people-t2v-i2v-r2v.safetensors|h3-realism-people-t2v-i2v-r2v.safetensors"
+  "https://huggingface.co/RunningHubAI/rh-minimax-h3-realism-people-t2v-i2v-r2v-b-lora/resolve/main/minimax-h3-realism-people-t2v-i2v-r2v_B.safetensors|minimax-h3-realism-people-t2v-i2v-r2v_B.safetensors"
+  "https://huggingface.co/Hearmeman/minimax-h3-loras/resolve/main/HMNSFW-AIO-V2.5.safetensors|HMNSFW-AIO-V2.5.safetensors"
+  "https://civitai.red/api/download/models/3507471?fileId=3421851|side-doggy.safetensors"
+  "https://civitai.red/api/download/models/3508352?fileId=3422984|side-misionero.safetensors"
+  "https://civitai.red/api/download/models/3378450?fileId=3266906|solo-dildo.safetensors"
+  "https://civitai.red/api/download/models/3436891?fileId=3334021|pussy-annus.safetensors"
+  "https://civitai.red/api/download/models/3224859?fileId=3106900|cowgirl-sin-penetracion.safetensors"
+  "https://civitai.red/api/download/models/3453951|minimax-sensual-v0.1.safetensors"
+  "https://civitai.red/api/download/models/3499342|minimax-h3-missionary-renderoverse-i2v-r16-v1.safetensors"
+  "https://civitai.red/api/download/models/3421124|MMH3-RealismSlider-V1.safetensors"
+  "https://civitai.red/api/download/models/3444113|spooning-sex-mh3-e34-az420.safetensors"
+  "https://civitai.red/api/download/models/3327446?fileId=3213328|cowgirl-side-2-mh3-e50-az420.safetensors"
+)
+
 if ! [[ "$DOWNLOAD_JOBS" =~ ^[1-4]$ ]]; then
   echo "WARNING: MINIMAX_H3_DOWNLOAD_JOBS must be from 1 to 4; using 2."
   DOWNLOAD_JOBS=2
 fi
+
 
 seed_hunter_enabled() {
   case "$GPU_FAMILY" in
@@ -910,6 +933,38 @@ start_deferred_model_download() {
   echo "Background $deferred_name downloader started as PID $!."
 }
 
+download_loras() {
+  local item url name target_dir="${COMFY}/models/loras"
+  mkdir -p "$target_dir"
+  
+  echo "=== Descargando LoRAs personalizados ==="
+  for item in "${MIS_LORAS[@]}"; do
+    url="${item%%|*}"
+    name="${item##*|}"
+    
+    # Si es de Civitai y hay token, agregarlo
+    if [[ -n "$CIVITAI_TOKEN" && "$url" == *"civitai"* ]]; then
+      if [[ "$url" == *"?"* ]]; then
+        url="${url}&token=${CIVITAI_TOKEN}"
+      else
+        url="${url}?token=${CIVITAI_TOKEN}"
+      fi
+    fi
+    
+    if [ -f "$target_dir/$name" ]; then
+      echo "Listo LORA      $name (ya existe)"
+    else
+      echo "Descargando LORA $name..."
+      if "$CURL_BIN" -L --fail --silent --show-error --retry 3 -o "$target_dir/$name.part" "$url"; then
+        mv "$target_dir/$name.part" "$target_dir/$name"
+        echo "Instalado LORA  $name"
+      else
+        echo "WARNING: Falló la descarga del LoRA: $name"
+      fi
+    fi
+  done
+}
+
 main() {
   local -a foreground_downloads
   local -a background_downloads
@@ -963,7 +1018,11 @@ main() {
     "$FIRST_MODEL_NAME, the Qwen text encoder, and audio/video VAEs are ready."
     
   # start_deferred_model_download "$DEFERRED_MODEL_NAME" "${background_downloads[@]}"
+  # --- NUEVO: Descargar los LoRAs ---
+  download_loras
+  # ----------------------------------
   
+  echo "=== MiniMax H3 $FIRST_MODEL_NAME workflows are ready ==="
   echo "=== MiniMax H3 $FIRST_MODEL_NAME workflows are ready ==="
   echo "Returning to wrapper. SageAttention bootstrap will run next."
 }
