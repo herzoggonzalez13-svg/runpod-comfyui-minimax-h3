@@ -11,36 +11,21 @@ source "$repo_root/minimax_h3_download_setup.sh"
 
 GPU_FAMILY=ada
 init_model_manifest
-[ "${#DOWNLOAD_OUTPUTS[@]}" = "8" ]
-[ "${SEED_HUNTER_DOWNLOADS[*]}" = "5 6 7" ]
-[[ "${DOWNLOAD_OUTPUTS[5]}" = */models/vae/minimax_h3_video_vae_int8_convrot.safetensors ]]
-[[ "${DOWNLOAD_OUTPUTS[6]}" = */models/latent_upscale_models/minimax_h3_latent_upscaler_3d_bf16.safetensors ]]
-[[ "${DOWNLOAD_OUTPUTS[7]}" = */models/vae_approx/taeh3.safetensors ]]
-
-GPU_FAMILY=ampere
-init_model_manifest
-[ "${#DOWNLOAD_OUTPUTS[@]}" = "5" ]
+# Ahora solo deben ser 4 archivos: Ref2VA, TE, VAE Audio, VAE Video
+[ "${#DOWNLOAD_OUTPUTS[@]}" = "4" ]
 [ "${#SEED_HUNTER_DOWNLOADS[@]}" = "0" ]
-GPU_FAMILY=ada
 
-MINIMAX_H3_FIRST_MODEL=ref2va select_model_priority >/dev/null
-[ "$FIRST_MODEL_INDEX" = "1" ]
-[ "$FIRST_MODEL_NAME" = "REF2VA" ]
-[ "$DEFERRED_MODEL_INDEX" = "0" ]
-[ "$DEFERRED_MODEL_NAME" = "FL2VA" ]
+# Verificar que el modelo correcto está en el índice 0
+[[ "${DOWNLOAD_OUTPUTS[0]}" = */models/diffusion_models/h3/minimax_h3_ref2va_pruned_int8_convrot.safetensors ]]
 
-MINIMAX_H3_FIRST_MODEL=fl2va select_model_priority >/dev/null
+# Probar la nueva lógica de prioridad
+select_model_priority >/dev/null
 [ "$FIRST_MODEL_INDEX" = "0" ]
-[ "$FIRST_MODEL_NAME" = "FL2VA" ]
-[ "$DEFERRED_MODEL_INDEX" = "1" ]
-[ "$DEFERRED_MODEL_NAME" = "REF2VA" ]
-
-MINIMAX_H3_FIRST_MODEL=invalid select_model_priority >/dev/null
-[ "$FIRST_MODEL_INDEX" = "1" ]
 [ "$FIRST_MODEL_NAME" = "REF2VA" ]
-[ "$DEFERRED_MODEL_INDEX" = "0" ]
-[ "$DEFERRED_MODEL_NAME" = "FL2VA" ]
+[ -z "$DEFERRED_MODEL_INDEX" ]
+[ -z "$DEFERRED_MODEL_NAME" ]
 
+# Simular descarga para probar la validación de archivos
 "${PYTHON_TEST_BIN:-python3}" - "$tmp/source.safetensors" <<'PY'
 import json
 import struct
@@ -56,7 +41,7 @@ PY
 mkdir -p "$tmp/models"
 DOWNLOAD_KINDS=("MODEL")
 DOWNLOAD_URLS=("file://$tmp/source.safetensors")
-DOWNLOAD_OUTPUTS=("$tmp/models/deferred.safetensors")
+DOWNLOAD_OUTPUTS=("$tmp/models/ref2va.safetensors")
 DOWNLOAD_SIZES=("$(stat -c '%s' "$tmp/source.safetensors")")
 DOWNLOAD_SHA256=("$(sha256_file "$tmp/source.safetensors")")
 FIRST_MODEL_NAME="REF2VA"
@@ -64,15 +49,7 @@ FIRST_MODEL_NAME="REF2VA"
 download_group() {
   cp "$tmp/source.safetensors" "${DOWNLOAD_OUTPUTS[0]}"
 }
-notify_ntfy() {
-  return 0
-}
 
-start_deferred_model_download "FL2VA" 0 >/dev/null
-background_pid=$!
-wait "$background_pid"
-grep -q '^state=ready$' "$MINIMAX_H3_STATUS_FILE"
-grep -q 'Both MiniMax H3 diffusion models' "$MINIMAX_H3_STATUS_FILE"
 validate_model_file "${DOWNLOAD_OUTPUTS[0]}" "${DOWNLOAD_SIZES[0]}" "${DOWNLOAD_SHA256[0]}"
 
 echo "Download-priority tests passed."
