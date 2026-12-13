@@ -1,19 +1,18 @@
-# kind<TAB>repository path<TAB>ComfyUI-relative install path<TAB>sha256<TAB>families (optional)
-workflow	workflows/05-ref2va-reference-three-images.json	user/default/workflows/MiniMax H3/2. Generate Video H3 (ref2va)/Minimax H3 - Reference Three Images.json	20f310c29c4ccc04358cf3c93aac16dd823d9edb0230dbefc9c244e8db9566fb
-workflow	workflows/06-ref2va-reference-two-images.json	user/default/workflows/MiniMax H3/2. Generate Video H3 (ref2va)/Minimax H3 - Reference Two Images.json	0e27bd5e411b58f0ffb93f44d565667a13e10979771fdde2ada2d54a1d33034f
-workflow	workflows/11-ref2va-seed-hunter-five-seeds.json	user/default/workflows/MiniMax H3/2. Generate Video H3 (ref2va)/Minimax H3 - Seed Hunter - Five Seeds.json	707788dc454f6986e87388bc38ee90a2ed9d095bd2aa144efc3f06f863028bb6
-workflow	workflows/07-ref2va-audio-sync-sing.json	user/default/workflows/MiniMax H3/3. Generate Video H3 Audio Sync (ref2va)/Minimax H3 - Reference Image + Audio Sync - SING.json	c960b1c0e5a31bb3149c26f331858e13ee6f218665dc6817d51d382237d303bb
-workflow	workflows/08-ref2va-audio-sync-speak.json	user/default/workflows/MiniMax H3/3. Generate Video H3 Audio Sync (ref2va)/Minimax H3 - Reference Image + Audio Sync - SPEAK.json	25a9cfad72a93fe89ec393c4a4d692c74c82a1e2014b2e566282fbcaa9192340
-input	media/ballerina-bunny.png	input/BallerinaBunny.png	1e93dab4a34ef30371c50fdd51d3431206e7d4c430bb0deb9243eaa9f5e50ef5
-input	media/bunny-black-suit.jpeg	input/bunny_black_suit.jpeg	9cd4b7bd0f9f83307098adc24942b5cdf0404c8f70a3a75b54295954c11b2da4
-input	media/bunny-sitting.jpg	input/BunnySitting.jpg	cf0576cb3ce0eed09985daa2add36933e143535007842f0f5be8d9c9d8611371
-input	media/exotic-background.jpeg	input/exotic_background.jpeg	c54b3801eedcd238bbcbd1b6bb0c2559b8bc5844836d763d2eb542db9b904853
-input	media/exotic-world.jpeg	input/exotic_world.jpeg	7bb9a236ab15b7b5114ce3e0743ab8b130c148be26f4435b0480c5e9674987a1
-input	media/h1-collage.png	input/.h1 Collage.png	5d1753d079a317e6afdb368131e2a4642b12eeff4930255caf9c7308d2d46551
-input	media/i-am-pixa-bunny.mp3	input/I am pixa bunny.mp3	3032d4dc09e5a009300029b05075964c4849c102600bc87ab46b38621572d036
-input	media/i-can-talk-audio.wav	input/I can talk audio.wav	e7bff11ce817099d0068101d2ebc8540cf00a3b393e2e6408cd3d4e521f93ed6
-input	media/orange-outfit.jpeg	input/orange_outfit.jpeg	a0fd04f4d0fed6c80c821d9df68299388a482c1cf5df635d0aabb7a7b3efc1ee
-input	media/pixa-bunny-hiphop.jpeg	input/Pixa Bunny HipHop.jpeg	b72b967075628935e0361fe804eb53d185c220f2d48b7611c7caef5c3dd67483
-input	media/pixa-girl.png	input/PixaGirl.png	01da5cedb86c0693f04214247eef74483f82cdc2419cd53ed75ab29fd3e88817
-input	media/three-images-reference-video.mp4	input/Going to be completely honest here_ it was not pleasant poor things___Yall know the feeling wh.mp4	fbbf311c8db8785137427b44ce9dea3309e6fba23d6720444a23303fe9a44260
+workflow	workflows/05-ref2va-reference-three-images.json	user/default/workflows/MiniMax H3/2. Generate Video H3 (ref2va)/Minimax H3 - Reference Image + Audio Sync - SPEAK.json
+workflow	workflows/06-ref2va-reference-two-images.json	user/default/workflows/MiniMax H3/2. Generate Video H3 (ref2va)/Minimax H3 - Reference Image + Audio Sync - SPEAK.json
+workflow	workflows/11-ref2va-seed-hunter-five-seeds.json	user/default/workflows/MiniMax H3/2. Generate Video H3 (ref2va)/Minimax H3 - Reference Image + Audio Sync - SPEAK.json
+workflow	workflows/07-ref2va-audio-sync-sing.json	user/default/workflows/MiniMax H3/3. Generate Video H3 Audio Sync (ref2va)/Minimax H3 - Reference Image + Audio Sync - SPEAK.json
+workflow	workflows/08-ref2va-audio-sync-speak.json	user/default/workflows/MiniMax H3/3. Generate Video H3 Audio Sync (ref2va)/Minimax H3 - Reference Image + Audio Sync - SPEAK.json
+input	media/ballerina-bunny.png	input/BallerinaBunny.png	1e93dab4a34ef30371c50fdd51d3413206e7d4c430bb0deb9243eaa9f5e50ef5
+input	media/bunny-black-suit.jpeg	input/bunny_black_suit.jpeg	9c4b7db0f9f83307098adc24942b5cdf0404c8f70a3a75b54295954c11b2d4
+input	media/bunny-sitting.jpeg	input/BunnySitting.jpeg	cf0576cb3ce0eed09985daa2add3693e143535007842f0f5b8e9c9d86c11371
+input	media/exotic-background.jpeg	input/exotic_background.jpeg	c54b3801eedcd238bcbd1b6bb0c2559b8cc5844836763d2eb542db9b904853
+input	media/exotic-world.jpeg	input/exotic_world.jpeg	7bb9a236ab15b75114ce3e0743ab8d130c148be26f4435b0480c5e9674987a1
+input	media/h1-collage.png	input/.h1 Collage.png	5d1753d079a317e6afbd368131e2a4642b12eef4930255caf9c7308d2d46551
+input	media/i-am-pixar-bunny.mp3	input/I am pixa bunny.mp3	3032d4cdc09e5a00930002b9d0575964c4849c10260d0c87ab46b38621572d036
+input	media/i-can-talk-audio.wav	input/I can talk audio.wav	e7bffc11e8b17099d0068101d2ebc854c0f0a3b9e1c4d8e54043f16a2090c6
+input	media/orange-outfit.jpeg	input/orange_outfit.jpeg	a0fd04f40fede6c80c821d9f68299388a482c1cf5fd6c35b0aab7b7a3bfc1fe
+input	media/pixa-bunny-hiphop.jpeg	input/Pixa Bunny HipHop.jpeg	b72d9670729586b37a1b9e2e47a3b4001a2e2f8a04b538c544836e7ca5c3dd67483
+input	media/pixa-girl.png	input/PixaGirl.png	01da5cedb86c0693f04214247eef74483f82cdc2419dc53e7d5a2f9d3e88817
+input	media/three-images-reference-video.mp4	input/Going to be completely honest here_ it was not pleasant poor things___Yall know the feeling wh.mp4	eb3e32442d934f39a472e30f53f04d00adfa8d553f45da155b2f713fc2c1e33e
 input	media/woman-portrait-red.png	input/WomanPortraitRed.png	25f46fa9cae4703f5cc0d2f5839a8d3a0cd81728fb3db4b19a7fc5a151ff5a06
