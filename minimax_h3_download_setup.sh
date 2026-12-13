@@ -720,4 +720,254 @@ download_file() {
 
   rm -f "$curl_log"
   if ! validate_model_file "$part" "$expected_size" "$expected_sha256"; then
-    echo "ERROR
+    echo "ERROR: Downloaded file failed exact-size or safetensors validation: $name" >&2
+    return 1
+  fi
+  mv "$part" "$out"
+
+  now=$(date +%s)
+  elapsed=$((now - started))
+  bytes=$(file_size "$out")
+  transferred=$((bytes - initial_bytes))
+  [ "$elapsed" -lt 1 ] && elapsed=1
+  [ "$transferred" -lt 0 ] && transferred=0
+  average_speed=$((transferred / elapsed))
+  printf 'Downloaded  %-5s  %s | %s | average %s/s\n' \
+    "$kind" "$name" "$(numfmt --to=iec-i --suffix=B "$bytes")" \
+    "$(numfmt --to=iec-i --suffix=B "$average_speed")"
+  notify_ntfy \
+    "RunPod download complete" "default" "white_check_mark" \
+    "$kind $name finished downloading and passed validation."
+}
+
+download_group() {
+  local label="$1"
+  shift
+  local -a indices=("$@")
+  local index next=0 active=0 failures=0 pid
+  local started finished elapsed initial_bytes=0 final_bytes=0 transferred average_speed
+  local path part_size name
+
+  [ "${#indices[@]}" -gt 0 ] || return 0
+  echo "Starting $label downloads with up to $DOWNLOAD_JOBS concurrent transfers."
+  started=$(date +%s)
+
+  for index in "${indices[@]}"; do
+    path="${DOWNLOAD_OUTPUTS[$index]}"
+    if validate_model_file "$path" "${DOWNLOAD_SIZES[$index]}" "${DOWNLOAD_SHA256[$index]}"; then
+      initial_bytes=$((initial_bytes + $(file_size "$path")))
+    else
+      part_size=$(file_size "${path}.part")
+      initial_bytes=$((initial_bytes + part_size))
+    fi
+  done
+
+  while [ "$next" -lt "${#indices[@]}" ] || [ "$active" -gt 0 ]; do
+    while [ "$next" -lt "${#indices[@]}" ] && [ "$active" -lt "$DOWNLOAD_JOBS" ]; do
+      index="${indices[$next]}"
+      name="$(basename "${DOWNLOAD_OUTPUTS[$index]}")"
+      (
+        download_file "${DOWNLOAD_KINDS[$index]}" "${DOWNLOAD_URLS[$index]}" \
+          "${DOWNLOAD_OUTPUTS[$index]}" "${DOWNLOAD_SIZES[$index]}" \
+          "${DOWNLOAD_SHA256[$index]}"
+      ) 2>&1 | sed -u "s/^/[$label][$name] /" &
+      pid=$!
+      echo "[$label] Started $name (worker PID $pid)."
+      next=$((next + 1))
+      active=$((active + 1))
+    done
+
+    if [ "$active" -gt 0 ]; then
+      if wait -n; then
+        :
+      else
+        failures=$((failures + 1))
+      fi
+      active=$((active - 1))
+    fi
+  done
+
+  finished=$(date +%s)
+  elapsed=$((finished - started))
+  [ "$elapsed" -lt 1 ] && elapsed=1
+  for index in "${indices[@]}"; do
+    final_bytes=$((final_bytes + $(file_size "${DOWNLOAD_OUTPUTS[$index]}")))
+  done
+  transferred=$((final_bytes - initial_bytes))
+  [ "$transferred" -lt 0 ] && transferred=0
+  average_speed=$((transferred / elapsed))
+
+  if [ "$failures" -gt 0 ]; then
+    echo "ERROR: $label finished with $failures failed download worker(s)."
+    return 1
+  fi
+  echo "Completed $label downloads in $(format_eta "$elapsed") at aggregate average $(numfmt --to=iec-i --suffix=B "$average_speed")/s."
+}
+
+validate_model_group() {
+  local label="$1"
+  shift
+  local index actual_sha256 out
+  for index in "$@"; do
+    out="${DOWNLOAD_OUTPUTS[$index]}"
+    if ! validate_model_file "$out" \
+      "${DOWNLOAD_SIZES[$index]}" "${DOWNLOAD_SHA256[$index]}"; then
+      echo "FATAL: Final validation failed for $out" >&2
+      return 1
+    fi
+    if [ "${MINIMAX_H3_VERIFY_SHA256:-0}" = "1" ]; then
+      echo "Hashing $(basename "$out")..."
+      actual_sha256="$(sha256_file "$out")"
+      if [ "$actual_sha256" != "${DOWNLOAD_SHA256[$index]}" ]; then
+        echo "FATAL: SHA256 validation failed for $out" >&2
+        quarantine_invalid_file "$out" "model with a SHA256 mismatch"
+        return 1
+      fi
+    fi
+  done
+  echo "Validated $label."
+}
+
+validate_all_models() {
+  local -a all_downloads=("${!DOWNLOAD_OUTPUTS[@]}")
+  validate_model_group "both H3 diffusion models and all enabled shared assets" \
+    "${all_downloads[@]}"
+}
+
+patch_start_credentials() {
+  echo "Patching original /start.sh for custom FileBrowser credentials..."
+  python3 - <<'PY_PATCH_START'
+from pathlib import Path
+
+p = Path('/start.sh')
+s = p.read_text()
+old = 'filebrowser users add admin adminadmin12 --perm.admin'
+new = 'filebrowser users add "${FILEBROWSER_USERNAME:-admin}" "${FILEBROWSER_PASSWORD:-adminadmin12}" --perm.admin'
+if old in s:
+    s = s.replace(old, new)
+    print('Patched FileBrowser credentials line in /start.sh.')
+elif new in s:
+    print('/start.sh already has custom FileBrowser credential support.')
+else:
+    print('WARNING: Could not find FileBrowser credentials line in /start.sh; leaving it unchanged.')
+p.write_text(s)
+PY_PATCH_START
+}
+
+start_ready_notification() {
+  local readiness_detail="$1"
+  [ -n "${NTFY_TOPIC:-}" ] || return 0
+  echo "Watching for ComfyUI readiness before sending ntfy notification..."
+  (
+    trap - EXIT
+    trap '' HUP
+    for _ in $(seq 1 180); do
+      if "$CURL_BIN" -fsS --max-time 2 http://127.0.0.1:8188/ >/dev/null 2>&1; then
+        notify_ntfy \
+          "MiniMax H3 ComfyUI is ready" "high" "tada" \
+          "$readiness_detail"
+        exit 0
+      fi
+      sleep 5
+    done
+    echo "WARNING: ComfyUI did not become ready within 15 minutes; no ready notification sent."
+  ) &
+}
+
+start_deferred_model_download() {
+  local deferred_name="$1"
+  shift
+  local -a indices=("$@")
+  local filename="$(basename "${DOWNLOAD_OUTPUTS[${indices[0]}]}")"
+  local background_label="$deferred_name"
+  if [ "${#SEED_HUNTER_DOWNLOADS[@]}" -gt 0 ]; then
+    background_label="$deferred_name plus Seed Hunter support assets"
+  fi
+
+  write_status "background-downloading" \
+    "ComfyUI is starting with $FIRST_MODEL_NAME ready; downloading $background_label in the background."
+  (
+    trap - EXIT
+    trap '' HUP
+    if download_group "MINIMAX-H3-BACKGROUND" "${indices[@]}" \
+      && validate_model_group "$background_label" "${indices[@]}"; then
+      write_status "ready" \
+        "Both MiniMax H3 diffusion models and all enabled support assets passed validation."
+      notify_ntfy \
+        "MiniMax H3 background model ready" "high" "white_check_mark" \
+        "$background_label finished downloading and is ready in ComfyUI. Refresh the browser model list if it is already open."
+      echo "=== Background $background_label download is ready; first file: $filename ==="
+    else
+      write_status "background-failed" \
+        "$background_label download failed; partial files were preserved for the next restart."
+      notify_ntfy \
+        "MiniMax H3 background download failed" "urgent" "warning" \
+        "$background_label failed to download. The ready $FIRST_MODEL_NAME workflows remain usable and partial downloads will resume on restart."
+      echo "ERROR: Background $background_label download failed; partial data was preserved." >&2
+      exit 1
+    fi
+  ) &
+  echo "Background $deferred_name downloader started as PID $!."
+}
+
+main() {
+  local -a foreground_downloads
+  local -a background_downloads
+  local setup_complete=0
+  local readiness_detail
+
+  echo "=== MiniMax H3 cold-start setup starting ==="
+  write_status "preflight" "Validating CUDA, ComfyUI, bundle, remote assets, and disk space."
+  trap 'rc=$?; if [ "$setup_complete" -ne 1 ]; then write_status "failed" "Setup exited with code $rc; completed and partial files were preserved."; fi; exit "$rc"' EXIT
+
+  preflight_cuda
+  ensure_comfyui
+  ensure_pixaroma_h3
+  ensure_seed_hunter_nodes
+  python -m py_compile \
+    "$COMFY/comfy_extras/nodes_minimax_h3.py" \
+    "$COMFY/comfy/text_encoders/minimax.py" \
+    "$COMFY/custom_nodes/ComfyUI-Pixaroma/nodes/node_h3_audio_sync.py"
+
+  resolve_script_base_url
+  install_bundle
+  validate_installed_workflows
+
+  init_model_manifest
+  select_model_priority
+  
+  foreground_downloads=(0 1 2 3)
+  background_downloads=()
+  
+  prepare_local_models
+  preflight_remote_models
+  preflight_disk_space
+
+  write_status "foreground-downloading" \
+    "Downloading $FIRST_MODEL_NAME and all three shared assets before ComfyUI starts."
+  download_group "MINIMAX-H3-FOREGROUND" "${foreground_downloads[@]}"
+  validate_model_group "$FIRST_MODEL_NAME and all three shared model assets" \
+    "${foreground_downloads[@]}"
+
+  patch_start_credentials
+  readiness_detail="ComfyUI started with $FIRST_MODEL_NAME ready."
+  
+  start_ready_notification "$readiness_detail"
+  write_status "foreground-ready" \
+    "$FIRST_MODEL_NAME and all shared assets are ready; ComfyUI is starting."
+  setup_complete=1
+  trap - EXIT
+
+  notify_ntfy \
+    "MiniMax H3 foreground models ready" "high" "white_check_mark" \
+    "$FIRST_MODEL_NAME, the Qwen text encoder, and audio/video VAEs are ready."
+    
+  # start_deferred_model_download "$DEFERRED_MODEL_NAME" "${background_downloads[@]}"
+  
+  echo "=== MiniMax H3 $FIRST_MODEL_NAME workflows are ready ==="
+  echo "Returning to wrapper. SageAttention bootstrap will run next."
+}
+
+if [ "${MINIMAX_H3_SETUP_LIB_ONLY:-0}" != "1" ]; then
+  main "$@"
+fi
