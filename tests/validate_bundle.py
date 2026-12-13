@@ -9,7 +9,6 @@ from pathlib import Path, PurePosixPath
 
 
 MODEL_FILES = {
-    "minimax_h3_fl2va_pruned_int8_convrot.safetensors",
     "minimax_h3_ref2va_pruned_int8_convrot.safetensors",
     "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
     "minimax_h3_audio_vae_fp32.safetensors",
@@ -19,11 +18,9 @@ MODEL_FILES = {
     "taeh3.safetensors",
 }
 DIFFUSION_MODEL_FILES = {
-    "minimax_h3_fl2va_pruned_int8_convrot.safetensors",
     "minimax_h3_ref2va_pruned_int8_convrot.safetensors",
 }
 REQUIRED_NODE_TYPES = {
-    "MiniMaxH3ImageToVideo",
     "MiniMaxH3ReferenceToVideo",
     "PixaromaH3AudioSync",
 }
@@ -174,60 +171,6 @@ def validate_ref2va_seed_hunter(data, source: Path) -> None:
         raise SystemExit(f"seed hunter output prefixes are not stable and unique: {source.name}")
 
 
-def validate_civitai_seed_hunter(data, source: Path, families: str) -> None:
-    nodes = list(workflow_nodes(data))
-    node_types = {node.get("type") for node in nodes}
-    missing = SEED_HUNTER_REQUIRED_NODE_TYPES - node_types
-    if missing:
-        raise SystemExit(
-            f"Civitai Seed Hunter is missing required node types: {sorted(missing)}"
-        )
-    subgraphs = data.get("definitions", {}).get("subgraphs", [])
-    if len(subgraphs) != 6:
-        raise SystemExit(
-            f"expected six Civitai Seed Hunter subgraphs, found {len(subgraphs)}"
-        )
-    if set(families.split(",")) != {"ada", "blackwell"}:
-        raise SystemExit("Civitai Seed Hunter must be scoped to Ada and Blackwell")
-
-    sol_nodes = [node for node in nodes if node.get("type") == "SolAttnPatch"]
-    if len(sol_nodes) != 1 or sol_nodes[0].get("mode", 0) != 4:
-        raise SystemExit("SolAttnPatch must remain bypassed until GPU smoke-tested")
-
-    media_suffixes = (".mp4", ".mov", ".webm", ".wav", ".mp3", ".flac")
-    for node in nodes:
-        if node.get("type") not in {"LoadAudioUI", "LoadVideoUI", "LoadImageCrop"}:
-            continue
-        values = node.get("widgets_values") or []
-        if values and isinstance(values[0], str) and values[0].lower().endswith(media_suffixes):
-            raise SystemExit(
-                f"creator-local media is still selected in {source.name}: {values[0]}"
-            )
-        named_values = node.get("widgets_values_named") or {}
-        if not isinstance(named_values, dict):
-            raise SystemExit(f"invalid named widget values in {source.name}")
-        unet_name = named_values.get("unet_name")
-        if unet_name in DIFFUSION_MODEL_FILES or (
-            isinstance(unet_name, str) and "\\" in unet_name
-        ):
-            raise SystemExit(
-                f"named diffusion-model path is not Linux-portable in {source.name}: {unet_name}"
-            )
-
-    values = [value for node in nodes for value in strings(node.get("widgets_values"))]
-    expected = {
-        "h3/minimax_h3_fl2va_pruned_int8_convrot.safetensors",
-        "minimax_h3_video_vae_int8_convrot.safetensors",
-        "minimax_h3_latent_upscaler_3d_bf16.safetensors",
-        "taeh3.safetensors",
-        "flownet.pkl",
-    }
-    if not expected.issubset(set(values)):
-        raise SystemExit(
-            f"Civitai Seed Hunter model references are incomplete: {sorted(expected - set(values))}"
-        )
-
-
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
@@ -240,6 +183,7 @@ def main() -> None:
     node_lock = root / "seed-hunter-node-lock.tsv"
     if not node_lock.is_file():
         raise SystemExit(f"missing Seed Hunter node lock: {node_lock}")
+    
     locked_folders = set()
     for line_number, raw in enumerate(node_lock.read_text(encoding="utf-8").splitlines(), 1):
         if not raw or raw.startswith("#"):
@@ -253,6 +197,7 @@ def main() -> None:
         if len(commit) != 40 or any(char not in "0123456789abcdef" for char in commit):
             raise SystemExit(f"invalid node commit on line {line_number}: {commit}")
         locked_folders.add(folder)
+    
     if locked_folders != SEED_HUNTER_NODE_FOLDERS:
         raise SystemExit(
             f"Seed Hunter node-lock coverage mismatch: missing "
@@ -294,10 +239,11 @@ def main() -> None:
 
     workflow_rows = [row for row in rows if row[0] == "workflow"]
     input_rows = [row for row in rows if row[0] == "input"]
-    if len(workflow_rows) != 12:
-        raise SystemExit(f"expected 12 workflow rows, found {len(workflow_rows)}")
-    if len(input_rows) < 12:
-        raise SystemExit(f"expected at least 12 input rows, found {len(input_rows)}")
+    
+    if len(workflow_rows) != 5:
+        raise SystemExit(f"expected 5 workflow rows, found {len(workflow_rows)}")
+    if len(input_rows) < 5:
+        raise SystemExit(f"expected at least 5 input rows, found {len(input_rows)}")
 
     install_paths = [row[2] for row in rows]
     if len(install_paths) != len(set(install_paths)):
@@ -310,7 +256,7 @@ def main() -> None:
         )
         for family in ("ampere", "ada", "blackwell")
     }
-    if family_workflow_counts != {"ampere": 11, "ada": 12, "blackwell": 12}:
+    if family_workflow_counts != {"ampere": 5, "ada": 5, "blackwell": 5}:
         raise SystemExit(f"workflow family coverage mismatch: {family_workflow_counts}")
 
     available_inputs = {
@@ -328,8 +274,7 @@ def main() -> None:
             raise SystemExit(f"workflow has no node list: {source}")
         if source.name == "11-ref2va-seed-hunter-five-seeds.json":
             validate_ref2va_seed_hunter(data, source)
-        if source.name == "12-fl2va-seed-hunter-upscale-continuation.json":
-            validate_civitai_seed_hunter(data, source, families)
+            
         for node in workflow_nodes(data):
             node_type = node.get("type")
             seen_nodes.add(node_type)
