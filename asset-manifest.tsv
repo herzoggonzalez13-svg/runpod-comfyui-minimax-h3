@@ -1,4 +1,4 @@
-# kind<TAB>repository path<TAB>ComfyUI-relative install path<TAB>sha256<TAB>families(optional)
+# kind	<TAB>repository path	<TAB>ComfyUI-relative install path	<TAB>sha256	<TAB>families(optional)
 workflow	workflows/05-ref2va-reference-three-images.json	user/default/workflows/MiniMax H3/2.	Generate Video H3 (ref2va)/Minimax H3 - Reference Three Images.json	20f310c29c4ccc04358cf3c93aac16dd823d9edb0230dbefc9c244e8db9566fb
 workflow	workflows/06-ref2va-reference-two-images.json	user/default/workflows/MiniMax H3/2.	Generate Video H3 (ref2va)/Minimax H3 - Reference Two Images.json	0e27bd5e411b58f0ffb93f44d565667a13e10979771fdde2ada2d54a1d33034f
 workflow	workflows/11-ref2va-seed-hunter-five-seeds.json	user/default/workflows/MiniMax H3/2.	Generate Video H3 (ref2va)/Minimax H3 - Seed Hunter - Five Seeds.json	707788dc454f6986e87388bc38ee90a2ed9d095bd2aa144efc3f06f863028bb6
