@@ -3,7 +3,7 @@ workflow	workflows/05-ref2va-reference-three-images.json	user/default/workflows/
 workflow	workflows/06-ref2va-reference-two-images.json	user/default/workflows/MiniMax H3/2.	Generate Video H3 (ref2va)/Minimax H3 - Reference Two Images.json	0e27bd5e411b58f0ffb93f44d565667a13e10979771fdde2ada2d54a1d33034f
 workflow	workflows/11-ref2va-seed-hunter-five-seeds.json	user/default/workflows/MiniMax H3/2.	Generate Video H3 (ref2va)/Minimax H3 - Seed Hunter - Five Seeds.json	707788dc454f6986e87388bc38ee90a2ed9d095bd2aa144efc3f06f863028bb6
 workflow	workflows/07-ref2va-audio-sync-sing.json	user/default/workflows/MiniMax H3/3.	Generate Video H3 Audio Sync (ref2va)/Minimax H3 - Reference Image + Audio Sync - SING.json	c960b1c0e5a31bb3149c26f331858e13ee6f218665dc6817d51d382237d303bb
-workflow	workflows/08-ref2va-audio-sync-speak.json	user/default/workflows/MiniMax H3/3.	Generate Video H3 Audio Sync (ref2va)/Minimax H3 - Reference Image + Audio Sync - SPEAK.json	25a9cfad72a93fe89ec393c4a4d692c74c82a1e2014b2e566282fbcaa9192340
+workflow  workflows/08-ref2va-audio-sync-speak.json	user/default/workflows/MiniMax H3/3.  Generate Video H3 Audio Sync (ref2va)/Minimax H3 - Reference Image + Audio Sync - SPEAK.json  25a9cfad72a93fe89ec393c4a4d692c74c82a1e2014b2e566282fbcaa9192340
 input	media/ballerina-bunny.png	input/BallerinaBunny.png	1e93dab4a34ef30371c50fdd51d3431206e7d4c430bb0deb9243eaa9f5e50ef5
 input	media/bunny-black-suit.jpeg	input/bunny_black_suit.jpeg	9cd4b7bd0f9f83307098adc24942b5cdf0404c8f70a3a75b54295954c11b2da4
 input	media/bunny-sitting.jpg	input/BunnySitting.jpg	cf0576cb3ce0eed09985daa2add36933e143535007842f0f5be8d9c9d8611371
