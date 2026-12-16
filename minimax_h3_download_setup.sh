@@ -16,27 +16,6 @@ CURL_BIN="${CURL_BIN:-curl}"
 BOOTSTRAP_PYTHON="${MINIMAX_H3_PYTHON_BIN:-python3}"
 SEED_HUNTER_DOWNLOADS=()
 
-# Token de Civitai para los LoRAs
-CIVITAI_TOKEN="${CIVITAI_TOKEN:-}"
-
-# Lista de LoRAs (URL|Nombre_Archivo)
-MIS_LORAS=(
-  "https://huggingface.co/Pika-Labs/Pika-H3-Flex-Turbo-LoRA/resolve/main/pika_h3_flex_turbo_8step_hd_ref2va.safetensors|pika_h3_flex_turbo_8step_hd_ref2va.safetensors"
-  "https://huggingface.co/Pika-Labs/Pika-H3-Flex-Turbo-LoRA/resolve/main/pika_h3_flex_turbo_4step_ref2va.safetensors|pika_h3_flex_turbo_4step_ref2va.safetensors"
-  "https://huggingface.co/Stankyspence1/MiniMax-H3-Realism-People-LoRA/resolve/main/h3-realism-people-t2v-i2v-r2v.safetensors|h3-realism-people-t2v-i2v-r2v.safetensors"
-  "https://huggingface.co/RunningHubAI/rh-minimax-h3-realism-people-t2v-i2v-r2v-b-lora/resolve/main/minimax-h3-realism-people-t2v-i2v-r2v_B.safetensors|minimax-h3-realism-people-t2v-i2v-r2v_B.safetensors"
-  "https://huggingface.co/Hearmeman/minimax-h3-loras/resolve/main/HMNSFW-AIO-V2.5.safetensors|HMNSFW-AIO-V2.5.safetensors"
-  "https://civitai.red/api/download/models/3507471?fileId=3421851|side-doggy.safetensors"
-  "https://civitai.red/api/download/models/3508352?fileId=3422984|side-misionero.safetensors"
-  "https://civitai.red/api/download/models/3378450?fileId=3266906|solo-dildo.safetensors"
-  "https://civitai.red/api/download/models/3436891?fileId=3334021|pussy-annus.safetensors"
-  "https://civitai.red/api/download/models/3224859?fileId=3106900|cowgirl-sin-penetracion.safetensors"
-  "https://civitai.red/api/download/models/3453951|minimax-sensual-v0.1.safetensors"
-  "https://civitai.red/api/download/models/3499342|minimax-h3-missionary-renderoverse-i2v-r16-v1.safetensors"
-  "https://civitai.red/api/download/models/3421124|MMH3-RealismSlider-V1.safetensors"
-  "https://civitai.red/api/download/models/3444113|spooning-sex-mh3-e34-az420.safetensors"
-  "https://civitai.red/api/download/models/3327446?fileId=3213328|cowgirl-side-2-mh3-e50-az420.safetensors"
-)
 
 if ! [[ "$DOWNLOAD_JOBS" =~ ^[1-4]$ ]]; then
   echo "WARNING: MINIMAX_H3_DOWNLOAD_JOBS must be from 1 to 4; using 2."
@@ -611,19 +590,11 @@ download_file() {
   local expected_size="$4"
   local expected_sha256="$5"
   local part="${out}.part"
-  local curl_log="${part}.curl.log"
+  local aria_log="${part}.aria.log"
   local name started initial_bytes now bytes elapsed transferred average_speed
-  local sample_started sample_elapsed sample_bytes current_speed file_remaining file_eta
-  local status_printed=0 last_status_elapsed=0 last_observed_bytes stall_notified=0
-  local slow_samples=0 reconnect_count=0 reconnect_requested=0 reconnect_limit_reported=0 curl_pid
-  local min_speed_mib="${MINIMAX_H3_MIN_DOWNLOAD_MIBPS:-5}"
-  local reconnect_limit="${MINIMAX_H3_RECONNECT_LIMIT:-3}"
-  local min_speed
-  local -a curl_headers=()
+  local aria_pid
+  local -a aria_headers=()
 
-  [[ "$min_speed_mib" =~ ^[0-9]+$ ]] || min_speed_mib=5
-  [[ "$reconnect_limit" =~ ^[0-9]+$ ]] || reconnect_limit=3
-  min_speed=$((min_speed_mib * 1024 * 1024))
   mkdir -p "$(dirname "$out")"
   name="$(basename "$out")"
 
@@ -638,110 +609,29 @@ download_file() {
   fi
 
   if [ -n "${HF_TOKEN:-}" ]; then
-    curl_headers=(-H "Authorization: Bearer ${HF_TOKEN}")
+    aria_headers=(--header="Authorization: Bearer ${HF_TOKEN}")
   fi
+
   started=$(date +%s)
   initial_bytes=$(file_size "$part")
 
-  while true; do
-    reconnect_requested=0
-    slow_samples=0
-    last_observed_bytes=$(file_size "$part")
-    sample_started=$(date +%s)
+  echo "Downloading $kind  $name with aria2c (16 connections)..."
 
-    "$CURL_BIN" -L --fail --silent --show-error --retry 5 --retry-all-errors --retry-delay 5 \
-      --connect-timeout 30 --speed-limit 1024 --speed-time 15 \
-      "${curl_headers[@]}" \
-      --continue-at - -o "$part" "$url" >"$curl_log" 2>&1 &
-    curl_pid=$!
+  aria2c -x 16 -s 16 -j 1 --continue=true --file-allocation=none \
+    --max-tries=5 --retry-wait=5 --connect-timeout=30 \
+    --summary-interval=10 \
+    "${aria_headers[@]}" \
+    -d "$(dirname "$part")" -o "$(basename "$part")" "$url" >"$aria_log" 2>&1 &
+  aria_pid=$!
 
-    while kill -0 "$curl_pid" 2>/dev/null; do
-      sleep 10
-      kill -0 "$curl_pid" 2>/dev/null || break
-      now=$(date +%s)
-      bytes=$(file_size "$part")
-      sample_elapsed=$((now - sample_started))
-      [ "$sample_elapsed" -lt 1 ] && sample_elapsed=1
-      sample_bytes=$((bytes - last_observed_bytes))
-      [ "$sample_bytes" -lt 0 ] && sample_bytes=0
-      current_speed=$((sample_bytes / sample_elapsed))
+  if ! wait "$aria_pid"; then
+    echo "Download failed after aria2c retries; showing the last errors:"
+    tail -n 30 "$aria_log" || true
+    return 1
+  fi
 
-      if [ "$bytes" -le "$last_observed_bytes" ]; then
-        if [ "$stall_notified" -eq 0 ]; then
-          echo "WARNING: $kind $name has not grown in the last 10 seconds."
-          notify_ntfy \
-            "RunPod download stalled" "urgent" "warning" \
-            "$kind $name has not changed size for 10 seconds. Curl is still retrying."
-          stall_notified=1
-        fi
-      else
-        stall_notified=0
-      fi
+  rm -f "$aria_log"
 
-      elapsed=$((now - started))
-      [ "$elapsed" -lt 1 ] && elapsed=1
-      transferred=$((bytes - initial_bytes))
-      [ "$transferred" -lt 0 ] && transferred=0
-      average_speed=$((transferred / elapsed))
-
-      if [ "$transferred" -gt 0 ] \
-        && { [ "$status_printed" -eq 0 ] || [ $((elapsed - last_status_elapsed)) -ge 10 ]; }; then
-        if [ "$expected_size" -gt "$bytes" ] && [ "$average_speed" -gt 0 ]; then
-          file_remaining=$((expected_size - bytes))
-          file_eta=$(((file_remaining + average_speed - 1) / average_speed))
-          printf 'Downloading %-5s  %s | %s/%s | current %s/s | average %s/s | ETA %s\n' \
-            "$kind" "$name" \
-            "$(numfmt --to=iec-i --suffix=B "$bytes")" \
-            "$(numfmt --to=iec-i --suffix=B "$expected_size")" \
-            "$(numfmt --to=iec-i --suffix=B "$current_speed")" \
-            "$(numfmt --to=iec-i --suffix=B "$average_speed")" \
-            "$(format_eta "$file_eta")"
-        fi
-        status_printed=1
-        last_status_elapsed=$elapsed
-      fi
-
-      if [ "$current_speed" -lt "$min_speed" ]; then
-        slow_samples=$((slow_samples + 1))
-      else
-        slow_samples=0
-      fi
-
-      if [ "$slow_samples" -ge 3 ]; then
-        if [ "$reconnect_count" -lt "$reconnect_limit" ]; then
-          reconnect_count=$((reconnect_count + 1))
-          echo "WARNING: $kind $name stayed below ${min_speed_mib}MiB/s for 30 seconds; reconnecting ($reconnect_count/$reconnect_limit)."
-          reconnect_requested=1
-          kill "$curl_pid" 2>/dev/null || true
-        elif [ "$reconnect_limit_reported" -eq 0 ]; then
-          echo "WARNING: $kind $name is still slow, but the reconnect limit was reached; continuing."
-          reconnect_limit_reported=1
-        fi
-        slow_samples=0
-      fi
-
-      last_observed_bytes=$bytes
-      sample_started=$now
-      [ "$reconnect_requested" -eq 1 ] && break
-    done
-
-    if [ "$reconnect_requested" -eq 1 ]; then
-      if wait "$curl_pid" 2>/dev/null; then
-        break
-      fi
-      sleep 2
-      continue
-    fi
-
-    if ! wait "$curl_pid"; then
-      echo "Download failed after retries; showing the last curl errors:"
-      tail -n 20 "$curl_log" || true
-      return 1
-    fi
-    break
-  done
-
-  rm -f "$curl_log"
   if ! validate_model_file "$part" "$expected_size" "$expected_sha256"; then
     echo "ERROR: Downloaded file failed exact-size or safetensors validation: $name" >&2
     return 1
@@ -755,9 +645,11 @@ download_file() {
   [ "$elapsed" -lt 1 ] && elapsed=1
   [ "$transferred" -lt 0 ] && transferred=0
   average_speed=$((transferred / elapsed))
+
   printf 'Downloaded  %-5s  %s | %s | average %s/s\n' \
     "$kind" "$name" "$(numfmt --to=iec-i --suffix=B "$bytes")" \
     "$(numfmt --to=iec-i --suffix=B "$average_speed")"
+
   notify_ntfy \
     "RunPod download complete" "default" "white_check_mark" \
     "$kind $name finished downloading and passed validation."
@@ -933,37 +825,7 @@ start_deferred_model_download() {
   echo "Background $deferred_name downloader started as PID $!."
 }
 
-download_loras() {
-  local item url name target_dir="${COMFY}/models/loras"
-  mkdir -p "$target_dir"
-  
-  echo "=== Descargando LoRAs personalizados ==="
-  for item in "${MIS_LORAS[@]}"; do
-    url="${item%%|*}"
-    name="${item##*|}"
-    
-    # Si es de Civitai y hay token, agregarlo
-    if [[ -n "$CIVITAI_TOKEN" && "$url" == *"civitai"* ]]; then
-      if [[ "$url" == *"?"* ]]; then
-        url="${url}&token=${CIVITAI_TOKEN}"
-      else
-        url="${url}?token=${CIVITAI_TOKEN}"
-      fi
-    fi
-    
-    if [ -f "$target_dir/$name" ]; then
-      echo "Listo LORA      $name (ya existe)"
-    else
-      echo "Descargando LORA $name..."
-      if "$CURL_BIN" -L --fail --silent --show-error --retry 3 -o "$target_dir/$name.part" "$url"; then
-        mv "$target_dir/$name.part" "$target_dir/$name"
-        echo "Instalado LORA  $name"
-      else
-        echo "WARNING: Falló la descarga del LoRA: $name"
-      fi
-    fi
-  done
-}
+
 
 main() {
   local -a foreground_downloads
@@ -1018,9 +880,7 @@ main() {
     "$FIRST_MODEL_NAME, the Qwen text encoder, and audio/video VAEs are ready."
     
   # start_deferred_model_download "$DEFERRED_MODEL_NAME" "${background_downloads[@]}"
-  # --- NUEVO: Descargar los LoRAs ---
-  download_loras
-  # ----------------------------------
+
   
   echo "=== MiniMax H3 $FIRST_MODEL_NAME workflows are ready ==="
   echo "=== MiniMax H3 $FIRST_MODEL_NAME workflows are ready ==="
