@@ -19,7 +19,7 @@ COPY --from=cuda-devel /usr/local/cuda/targets/x86_64-linux/lib/stubs/ \
   /usr/local/cuda/lib64/stubs/
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends build-essential git ninja-build \
+    && apt-get install -y --no-install-recommends build-essential git ninja-build aria2 \
     && rm -rf /var/lib/apt/lists/* \
     && command -v nvcc \
     && nvcc --version \
