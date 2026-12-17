@@ -19,7 +19,7 @@ COPY --from=cuda-devel /usr/local/cuda/targets/x86_64-linux/lib/stubs/ \
   /usr/local/cuda/lib64/stubs/
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends build-essential git ninja-build aria2 \
+    && apt-get install -y --no-install-recommends build-essential git ninja-build \
     && rm -rf /var/lib/apt/lists/* \
     && command -v nvcc \
     && nvcc --version \
@@ -65,6 +65,13 @@ RUN git init /tmp/SageAttention \
     && test "$(find /tmp/sage-wheels -maxdepth 1 -type f -name '*.whl' | wc -l)" -eq 1
 
 FROM runpod/comfyui:cuda13.0@sha256:949b0688db0692b97b9aab9efd1c8f5afe94cfaa32c32008f31bcafcff63baf1
+
+# Install aria2c in the FINAL runtime image
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends aria2 \
+    && command -v aria2c \
+    && aria2c --version \
+    && rm -rf /var/lib/apt/lists/*
 
 ARG SAGE_CUDA_ARCH_LIST=8.9
 ARG SAGE_ATTENTION_MAJOR=2
