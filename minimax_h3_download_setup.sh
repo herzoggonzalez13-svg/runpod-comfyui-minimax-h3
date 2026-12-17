@@ -590,10 +590,12 @@ download_file() {
   local expected_size="$4"
   local expected_sha256="$5"
   local part="${out}.part"
-  local aria_log="${part}.aria.log"
+  local log_file="${part}.log"
   local name started initial_bytes now bytes elapsed transferred average_speed
   local aria_pid
-  local -a aria_headers=()
+  local use_aria=0
+  local -a curl_headers=()
+  local -a wget_headers=()
 
   mkdir -p "$(dirname "$out")"
   name="$(basename "$out")"
@@ -609,28 +611,51 @@ download_file() {
   fi
 
   if [ -n "${HF_TOKEN:-}" ]; then
-    aria_headers=(--header="Authorization: Bearer ${HF_TOKEN}")
+    curl_headers=(-H "Authorization: Bearer ${HF_TOKEN}")
+    wget_headers=(--header="Authorization: Bearer ${HF_TOKEN}")
   fi
 
   started=$(date +%s)
   initial_bytes=$(file_size "$part")
 
-  echo "Downloading $kind  $name with aria2c (16 connections)..."
-
-  aria2c -x 16 -s 16 -j 1 --continue=true --file-allocation=none \
-    --max-tries=5 --retry-wait=5 --connect-timeout=30 \
-    --summary-interval=10 \
-    "${aria_headers[@]}" \
-    -d "$(dirname "$part")" -o "$(basename "$part")" "$url" >"$aria_log" 2>&1 &
-  aria_pid=$!
-
-  if ! wait "$aria_pid"; then
-    echo "Download failed after aria2c retries; showing the last errors:"
-    tail -n 30 "$aria_log" || true
-    return 1
+  # --- DIAGNÓSTICO DE ARIA2C ---
+  if command -v aria2c >/dev/null 2>&1; then
+    use_aria=1
+    echo "INFO: aria2c encontrado en: $(command -v aria2c)"
+  else
+    echo "WARNING: aria2c NO está instalado en este contenedor. Usando wget."
   fi
 
-  rm -f "$aria_log"
+  # --- INTENTO CON ARIA2C ---
+  if [ "$use_aria" -eq 1 ]; then
+    echo "Downloading $kind  $name with aria2c..."
+    local -a aria_headers=()
+    if [ -n "${HF_TOKEN:-}" ]; then
+      aria_headers=(--header="Authorization: Bearer ${HF_TOKEN}")
+    fi
+    aria2c -x 16 -s 16 -j 1 --continue=true --file-allocation=none \
+      --max-tries=5 --retry-wait=5 --connect-timeout=30 \
+      "${aria_headers[@]}" \
+      -d "$(dirname "$part")" -o "$(basename "$part")" "$url" >"$log_file" 2>&1 &
+    aria_pid=$!
+    if ! wait "$aria_pid"; then
+      echo "WARNING: aria2c falló. Cambiando a wget..."
+      use_aria=0
+    fi
+  fi
+
+  # --- FALLBACK A WGET ---
+  if [ "$use_aria" -eq 0 ]; then
+    echo "Downloading $kind  $name with wget..."
+    wget --continue "${wget_headers[@]}" -O "$part" "$url" >"$log_file" 2>&1
+    if [ $? -ne 0 ]; then
+      echo "ERROR: Falló la descarga con wget. Últimos errores:"
+      tail -n 20 "$log_file" || true
+      return 1
+    fi
+  fi
+
+  rm -f "$log_file"
 
   if ! validate_model_file "$part" "$expected_size" "$expected_sha256"; then
     echo "ERROR: Downloaded file failed exact-size or safetensors validation: $name" >&2
