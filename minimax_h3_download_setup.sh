@@ -863,6 +863,13 @@ main() {
   trap 'rc=$?; if [ "$setup_complete" -ne 1 ]; then write_status "failed" "Setup exited with code $rc; completed and partial files were preserved."; fi; exit "$rc"' EXIT
 
   preflight_cuda
+  
+  # Asegurar que aria2c esté instalado
+  if ! command -v aria2c >/dev/null 2>&1; then
+    echo "INFO: aria2c no encontrado. Instalando aria2..."
+    apt-get update && apt-get install -y --no-install-recommends aria2
+  fi
+  
   ensure_comfyui
   ensure_pixaroma_h3
   ensure_seed_hunter_nodes
