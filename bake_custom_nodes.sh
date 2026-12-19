@@ -4,7 +4,7 @@ set -euo pipefail
 COMFY_BAKED="/opt/comfyui-baked"
 CUSTOM_NODES="$COMFY_BAKED/custom_nodes"
 CONSTRAINTS="/opt/comfyui-runtime-constraints.txt"
-PIXAROMA_COMMIT="${PIXAROMA_COMMIT:-433bbedc7f43d717fcb9e8e9aa9cbd26b0439226}"
+PIXAROMA_COMMIT="${PIXAROMA_COMMIT:-f3fa7e890c8df93524fb665653dba0a5c744cf3f}"
 GPU_FAMILY="${MINIMAX_H3_GPU_FAMILY:-ada}"
 NODE_LOCK="${SEED_HUNTER_NODE_LOCK:-/opt/minimax-h3/seed-hunter-node-lock.tsv}"
 REQS="/tmp/minimax-h3-custom-node-requirements.txt"
