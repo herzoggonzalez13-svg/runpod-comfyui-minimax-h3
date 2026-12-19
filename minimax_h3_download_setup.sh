@@ -475,7 +475,7 @@ init_model_manifest() {
     "$base/text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors"
     "$base/vae/minimax_h3_audio_vae_fp32.safetensors"
     "$base/vae/minimax_h3_video_vae_fp16.safetensors"
-    "$base/vae/minimax_h3_video_vae_int8_convrot.safetensors"
+    "https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/vae/minimax_h3_video_vae_int8_convrot.safetensors"
   )
   DOWNLOAD_OUTPUTS=(
     "$COMFY/models/diffusion_models/h3/minimax_h3_ref2va_pruned_int8_convrot.safetensors"
