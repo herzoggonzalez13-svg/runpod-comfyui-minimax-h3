@@ -133,4 +133,7 @@ RUN bash -n /opt/minimax-h3/minimax_h3_download_setup.sh \
     && chmod +x /opt/minimax-h3/minimax_h3_download_setup.sh \
       /driver_preflight.sh /entrypoint.sh /sage_bootstrap.sh
 
+RUN mkdir -p /workspace/runpod-slim && \
+    echo "--fast fp16_accumulation" > /workspace/runpod-slim/comfyui_args.txt
+
 ENTRYPOINT ["/entrypoint.sh"]
