@@ -8,7 +8,7 @@ DOWNLOAD_JOBS="${MINIMAX_H3_DOWNLOAD_JOBS:-2}"
 STATUS_FILE="${MINIMAX_H3_STATUS_FILE:-/workspace/runpod-slim/minimax-h3-download.status}"
 BUNDLE_ROOT="${MINIMAX_H3_BUNDLE_ROOT:-/opt/minimax-h3-bundle}"
 MODEL_REVISION="eb8a16107c595128b3a578f82d2ce2f75920c355"
-EXPECTED_CORE_COMMIT="${COMFYUI_H3_COMMIT:-ee71d5c4993f29086b27fde1629a945ae48425bf}"
+EXPECTED_CORE_COMMIT="${COMFYUI_H3_COMMIT:-81ede5430d11d1b4020e8bf0d84fbf990896696e}"
 PIXAROMA_COMMIT="${PIXAROMA_H3_COMMIT:-433bbedc7f43d717fcb9e8e9aa9cbd26b0439226}"
 GPU_FAMILY="${MINIMAX_H3_GPU_FAMILY:-ada}"
 NODE_LOCK="${MINIMAX_H3_NODE_LOCK:-/opt/minimax-h3/seed-hunter-node-lock.tsv}"
@@ -416,10 +416,9 @@ if len(files) != expected_count:
     raise SystemExit(f"expected {expected_count} MiniMax H3 workflows, found {len(files)}")
 
 required_models = {
-    "minimax_h3_ref2va_pruned_int8_convrot.safetensors",
+    "10Eros_Max_raw_v1.0_ref2va_int8.safetensors",
     "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
     "minimax_h3_audio_vae_fp32.safetensors",
-    "minimax_h3_video_vae_fp16.safetensors",
 }
 if include_seed_hunter:
     required_models.update({
@@ -468,44 +467,40 @@ PY_WORKFLOWS
 
 init_model_manifest() {
   local base="https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/$MODEL_REVISION"
+  local eros_base="https://huggingface.co/TenStrip/10Eros-Max/resolve/e2411fbe43e7a4629e271aba9aad68fe3a5c0137"
   SEED_HUNTER_DOWNLOADS=()
-  DOWNLOAD_KINDS=("MODEL" "TE" "VAE" "VAE" "VAE")
+  DOWNLOAD_KINDS=("TE" "VAE" "VAE" "VAE" "MODEL")
   DOWNLOAD_URLS=(
-    "$base/diffusion_models/minimax_h3_ref2va_pruned_int8_convrot.safetensors"
     "$base/text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors"
     "$base/vae/minimax_h3_audio_vae_fp32.safetensors"
-    "$base/vae/minimax_h3_video_vae_fp16.safetensors"
     "https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/vae/minimax_h3_video_vae_int8_convrot.safetensors"
+    "$eros_base/10Eros_Max_raw_v1.0_ref2va_int8.safetensors"
   )
   DOWNLOAD_OUTPUTS=(
-    "$COMFY/models/diffusion_models/h3/minimax_h3_ref2va_pruned_int8_convrot.safetensors"
     "$COMFY/models/text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors"
     "$COMFY/models/vae/minimax_h3_audio_vae_fp32.safetensors"
-    "$COMFY/models/vae/minimax_h3_video_vae_fp16.safetensors"
     "$COMFY/models/vae/minimax_h3_video_vae_int8_convrot.safetensors"
+    "$COMFY/models/diffusion_models/h3/10Eros_Max_raw_v1.0_ref2va_int8.safetensors"
   )
   DOWNLOAD_SIZES=(
-    "20970379616"
     "15687142551"
     "605254808"
-    "5207808496"
     "2811065184"
+    "20197375416"
   )
   DOWNLOAD_SHA256=(
-    "9255f52b6677845ad238f20dfaafa94727053694127ab7f255c048f0f9365779"
     "35a88d51044231fe332301d7a62aa81e3f2cba62febeb446e2c1e3e0ef76f2c6"
     "8e505d95dd1561d47abd43d4238fd40d9bb1ae9e147ed0a4cba778d76ae4db48"
-    "7c1f131492e7eddacaac9069a61b81bdd39de5cc96561e677c5eab1cdce5e522"
     "52a2c8c73583c86e4f41cdcce3a6ad0ea562987bc0bf3d60a0cef5f5c8e60c0e"
+    "306b80af4c00ed0c4d5cea577e581fb8af062139edf7751c59c7c07f3b2269c6"
   )
 }
-
 select_model_priority() {
-  FIRST_MODEL_INDEX=0
-  FIRST_MODEL_NAME="REF2VA"
+  FIRST_MODEL_INDEX=3
+  FIRST_MODEL_NAME="10EROS"
   DEFERRED_MODEL_INDEX=""
   DEFERRED_MODEL_NAME=""
-  echo "Startup priority: only REF2VA is configured; no background diffusion model downloads."
+  echo "Startup priority: only 10Eros-Max is configured; no background diffusion model downloads."
 }
 
 prepare_local_models() {
@@ -889,7 +884,7 @@ main() {
   init_model_manifest
   select_model_priority
   
-  foreground_downloads=(0 1 2 3 4)
+  foreground_downloads=(0 1 2 3)
   background_downloads=()
   
   prepare_local_models
