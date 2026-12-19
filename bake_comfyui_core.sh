@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-COMFYUI_COMMIT="${COMFYUI_COMMIT:-ee71d5c4993f29086b27fde1629a945ae48425bf}"
+COMFYUI_COMMIT="${COMFYUI_COMMIT:-81ede5430d11d1b4020e8bf0d84fbf990896696e}"
 COMFY_BAKED="/opt/comfyui-baked"
 STAGING="/tmp/ComfyUI-h3.bake"
 CONSTRAINTS="/opt/comfyui-runtime-constraints.txt"
